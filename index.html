@@ -5,6 +5,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>KAUAN MINES</title>
+
 <style>
 *{box-sizing:border-box}
 body{
@@ -47,285 +48,494 @@ button.action{
  box-shadow:0 0 15px #e51b2355
 }
 button.action:active{transform:scale(.98)}
-select{
- background:#1b1b1b;color:white;border:1px solid #572020;
- padding:10px;border-radius:8px;margin:8px
+button:disabled{opacity:.6;cursor:default}
+select,input{
+ background:#1b1b1b;color:white;
+ border:1px solid #572020;padding:12px;
+ border-radius:8px;margin:8px 0;
 }
+input{width:100%}
 #message{color:#aaa;min-height:24px;margin:15px 0}
+#authMessage{color:#aaa;font-size:13px;overflow-wrap:anywhere}
 footer{color:#555;font-size:11px;margin-top:25px}
 </style>
 </head>
+
 <body>
+
 <header>
 <h1>KAUAN MINES</h1>
 <div class="sub">FIND THE DIAMONDS</div>
 </header>
 
 <section class="panel" id="authPanel" style="margin-bottom:20px">
-  <h2 style="color:#ff3030">JOGADOR</h2>
-  <input id="username" placeholder="Seu nome de jogador"
-    maxlength="20"
-    style="padding:13px;width:100%;margin:8px 0;background:#1b1b1b;color:white;border:1px solid #572020;border-radius:8px">
+<h2 style="color:#ff3030">JOGADOR</h2>
 
-  <input id="email" type="email" placeholder="Seu e-mail"
-    style="padding:13px;width:100%;margin:8px 0;background:#1b1b1b;color:white;border:1px solid #572020;border-radius:8px">
+<input id="username" placeholder="Seu nome de jogador" maxlength="20">
 
-  <input id="password" type="password" placeholder="Sua senha"
-    style="padding:13px;width:100%;margin:8px 0;background:#1b1b1b;color:white;border:1px solid #572020;border-radius:8px">
+<input id="email" type="email" placeholder="Seu e-mail">
 
-  <button class="action" onclick="registerPlayer()">CRIAR CONTA</button>
-  <button class="action" onclick="loginPlayer()" style="margin-top:10px;background:#333">ENTRAR</button>
-  <button class="action" onclick="logoutPlayer()" style="margin-top:10px;background:#333">SAIR</button>
+<input id="password" type="password" placeholder="Sua senha">
 
-  <p id="authMessage" style="color:#aaa;font-size:13px"></p>
+<button class="action" onclick="registerPlayer()">CRIAR CONTA</button>
+
+<button class="action" onclick="loginPlayer()" style="margin-top:10px;background:#333">
+ENTRAR
+</button>
+
+<button class="action" onclick="logoutPlayer()" style="margin-top:10px;background:#333">
+SAIR
+</button>
+
+<p id="authMessage">Entre ou crie sua conta para salvar suas partidas.</p>
 </section>
 
 <section class="panel" style="margin-bottom:20px">
-  <h2 style="color:#ff3030;letter-spacing:2px">
-    🏆 RANKING GLOBAL
-  </h2>
-  <div id="leaderboard" style="text-align:left">
-    <p style="color:#888">Carregando ranking...</p>
-  </div>
-  <button class="action" onclick="loadLeaderboard()">
-    ATUALIZAR RANKING
-  </button>
+<h2 style="color:#ff3030;letter-spacing:2px">
+🏆 RANKING GLOBAL
+</h2>
+
+<div id="leaderboard" style="text-align:left">
+<p style="color:#888">Carregando ranking...</p>
+</div>
+
+<button class="action" onclick="loadLeaderboard()">
+ATUALIZAR RANKING
+</button>
 </section>
 
 <main class="panel">
+
 <div class="stats">
- <div class="stat">PONTOS<strong id="score">0</strong></div>
- <div class="stat">DIAMANTES<strong id="diamonds">0</strong></div>
- <div class="stat">RECORDE<strong id="record">0</strong></div>
+<div class="stat">PONTOS<strong id="score">0</strong></div>
+<div class="stat">DIAMANTES<strong id="diamonds">0</strong></div>
+<div class="stat">RECORDE<strong id="record">0</strong></div>
 </div>
 
 <label for="mineCount">Quantidade de minas:</label>
+
 <select id="mineCount">
- <option value="3">3 minas</option>
- <option value="5" selected>5 minas</option>
- <option value="8">8 minas</option>
- <option value="10">10 minas</option>
+<option value="3">3 minas</option>
+<option value="5" selected>5 minas</option>
+<option value="8">8 minas</option>
+<option value="10">10 minas</option>
 </select>
 
 <div class="grid" id="grid"></div>
+
 <div id="message">Encontre os diamantes e evite as minas!</div>
+
 <button class="action" id="start">COMEÇAR PARTIDA</button>
+
 </main>
 
 <footer>KAUAN MINES © 2026 — JOGO DE HABILIDADE</footer>
 
+<!-- BIBLIOTECA SUPABASE -->
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+
 <script>
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"><
-/script>
-<script>
+// ===================================
+// CONEXÃO SUPABASE
+// ===================================
+
 const SUPABASE_URL = "https://orxwnqlqfhjnadggfcmu.supabase.co";
 const SUPABASE_KEY = "sb_publishable_EZJdAV9p6L6z8fSzsSsNlA_aKNRUc8f";
 
-const supabaseClient = window.supabase.createClient(
-  SUPABASE_URL,
-  SUPABASE_KEY
-);
-const grid=document.getElementById("grid");
-const scoreEl=document.getElementById("score");
-const diamondsEl=document.getElementById("diamonds");
-const recordEl=document.getElementById("record");
-const message=document.getElementById("message");
-const start=document.getElementById("start");
-let mines=[],revealed=[],score=0,diamonds=0,active=false;
-let matchSaved=false;
-let record=Number(localStorage.getItem("kmRecord")||0);
-recordEl.textContent=record;
+let supabaseClient = null;
+
+if(window.supabase){
+  supabaseClient = window.supabase.createClient(
+    SUPABASE_URL,
+    SUPABASE_KEY
+  );
+}
+
+// ===================================
+// ELEMENTOS DO JOGO
+// ===================================
+
+const grid = document.getElementById("grid");
+const scoreEl = document.getElementById("score");
+const diamondsEl = document.getElementById("diamonds");
+const recordEl = document.getElementById("record");
+const message = document.getElementById("message");
+const start = document.getElementById("start");
+
+let mines = [];
+let revealed = [];
+let score = 0;
+let diamonds = 0;
+let active = false;
+let matchSaved = false;
+
+let record = Number(localStorage.getItem("kmRecord") || 0);
+recordEl.textContent = record;
+
+// ===================================
+// INICIAR PARTIDA
+// ===================================
 
 function begin(){
- const count=Number(document.getElementById("mineCount").value);
- mines=[];revealed=[];score=0;diamonds=0;active=true;
-matchSaved=false;
- while(mines.length<count){
-  let n=Math.floor(Math.random()*25);
-  if(!mines.includes(n))mines.push(n);
+
+ const count = Number(document.getElementById("mineCount").value);
+
+ mines = [];
+ revealed = [];
+ score = 0;
+ diamonds = 0;
+ active = true;
+ matchSaved = false;
+
+ while(mines.length < count){
+   let n = Math.floor(Math.random() * 25);
+
+   if(!mines.includes(n)){
+     mines.push(n);
+   }
  }
- scoreEl.textContent=0;
- diamondsEl.textContent=0;
- message.textContent="Boa sorte! Escolha uma casa.";
- start.textContent="NOVA PARTIDA";
- grid.innerHTML="";
- for(let i=0;i<25;i++){
-  const cell=document.createElement("button");
-  cell.className="cell";
-  cell.textContent="?";
-  cell.addEventListener("click",()=>openCell(i,cell));
-  grid.appendChild(cell);
+
+ scoreEl.textContent = 0;
+ diamondsEl.textContent = 0;
+
+ message.textContent = "Boa sorte! Escolha uma casa.";
+ start.textContent = "NOVA PARTIDA";
+
+ grid.innerHTML = "";
+
+ for(let i = 0; i < 25; i++){
+
+   const cell = document.createElement("button");
+
+   cell.className = "cell";
+   cell.textContent = "?";
+   cell.type = "button";
+
+   cell.addEventListener("click", function(){
+     openCell(i, cell);
+   });
+
+   grid.appendChild(cell);
  }
 }
 
-function openCell(i,cell){
- if(!active||revealed.includes(i))return;
+// ===================================
+// ABRIR CASAS
+// ===================================
+
+function openCell(i, cell){
+
+ if(!active || revealed.includes(i)) return;
+
  revealed.push(i);
- cell.disabled=true;
+ cell.disabled = true;
+
  if(mines.includes(i)){
-  cell.textContent="✹";
-  cell.classList.add("mine");
-  active=false;
-  message.textContent="Você encontrou uma mina! Tente novamente.";
-  revealMines();saveMatch();
-  return;
+
+   cell.textContent = "✹";
+   cell.classList.add("mine");
+
+   active = false;
+
+   message.textContent = "Você encontrou uma mina! Tente novamente.";
+
+   revealMines();
+   saveMatch();
+
+   return;
  }
- cell.textContent="♦";
+
+ cell.textContent = "♦";
  cell.classList.add("safe");
+
  diamonds++;
- score+=10;
- scoreEl.textContent=score;
- diamondsEl.textContent=diamonds;
- message.textContent="+10 pontos! Continue procurando.";
- if(score>record){
-  record=score;
-  localStorage.setItem("kmRecord",record);
-  recordEl.textContent=record;
+ score += 10;
+
+ scoreEl.textContent = score;
+ diamondsEl.textContent = diamonds;
+
+ message.textContent = "+10 pontos! Continue procurando.";
+
+ if(score > record){
+
+   record = score;
+
+   localStorage.setItem("kmRecord", record);
+
+   recordEl.textContent = record;
  }
- if(revealed.length===25-mines.length){
-  active=false;
-  message.textContent="Parabéns! Você encontrou todos os diamantes!";
-saveMatch();
+
+ if(revealed.length === 25 - mines.length){
+
+   active = false;
+
+   message.textContent = "Parabéns! Você encontrou todos os diamantes!";
+
+   saveMatch();
  }
 }
+
+// ===================================
+// MOSTRAR MINAS
+// ===================================
 
 function revealMines(){
- document.querySelectorAll(".cell").forEach((cell,i)=>{
-  if(mines.includes(i)){
-   cell.textContent="✹";
-   cell.classList.add("mine");
-   cell.disabled=true;
-  }
+
+ document.querySelectorAll(".cell").forEach((cell, i)=>{
+
+   if(mines.includes(i)){
+
+     cell.textContent = "✹";
+     cell.classList.add("mine");
+     cell.disabled = true;
+
+   }
  });
 }
-start.addEventListener("click",begin);
-begin();
+
+start.addEventListener("click", begin);
+
+// ===================================
+// CADASTRO
+// ===================================
 
 async function registerPlayer(){
-  const username = document.getElementById("username").value.trim();
-  const email = document.getElementById("email").value.trim();
-  const password = document.getElementById("password").value;
-  const msg = document.getElementById("authMessage");
 
-  if(!username || !email || password.length < 6){
-    msg.textContent = "Preencha tudo. A senha deve ter pelo menos 6 caracteres.";
-    return;
-  }
+ const username = document.getElementById("username").value.trim();
+ const email = document.getElementById("email").value.trim();
+ const password = document.getElementById("password").value;
 
-  msg.textContent = "Criando conta...";
+ const msg = document.getElementById("authMessage");
 
-  const {data,error} = await supabaseClient.auth.signUp({
-    email,password,
-    options:{data:{username}}
-  });
+ if(!supabaseClient){
+   msg.textContent = "Não foi possível carregar a biblioteca Supabase.";
+   return;
+ }
 
-  if(error){
-    msg.textContent = error.message;
-    return;
-  }
+ if(!username || !email || password.length < 6){
+   msg.textContent = "Preencha todos os campos. A senha precisa ter pelo menos 6 caracteres.";
+   return;
+ }
 
-  if(data.user){
-      .from("profiles")
-      .insert({id:data.user.id,username});
+ if(username.length > 20){
+   msg.textContent = "O nome pode ter no máximo 20 caracteres.";
+   return;
+ }
 
-    if(profileError){
-      msg.textContent = "Conta criada, mas houve um erro no perfil: "+profileError.message;
-      return;
-    }
-  }
+ msg.textContent = "Criando conta...";
 
-  msg.textContent = "Conta criada! Verifique seu e-mail se for solicitado.";
+ try{
+
+   const {data, error} = await supabaseClient.auth.signUp({
+     email: email,
+     password: password,
+     options: {
+       data: {
+         username: username
+       }
+     }
+   });
+
+   if(error){
+     msg.textContent = error.message;
+     return;
+   }
+
+   if(data.session){
+     msg.textContent = "Conta criada e login realizado!";
+   }else{
+     msg.textContent = "Conta criada! Confira seu e-mail para confirmar o cadastro.";
+   }
+
+ }catch(error){
+   msg.textContent = "Erro no cadastro: " + error.message;
+ }
 }
+
+// ===================================
+// LOGIN
+// ===================================
 
 async function loginPlayer(){
-  const email = document.getElementById("email").value.trim();
-  const password = document.getElementById("password").value;
-  const msg = document.getElementById("authMessage");
 
-  const {error} = await supabaseClient.auth.signInWithPassword({
-    email,password
-  });
+ const email = document.getElementById("email").value.trim();
+ const password = document.getElementById("password").value;
 
-  msg.textContent = error ? error.message : "Login realizado com sucesso!";
+ const msg = document.getElementById("authMessage");
+
+ if(!supabaseClient){
+   msg.textContent = "Biblioteca Supabase não carregada.";
+   return;
+ }
+
+ if(!email || !password){
+   msg.textContent = "Informe seu e-mail e sua senha.";
+   return;
+ }
+
+ msg.textContent = "Entrando...";
+
+ try{
+
+   const {data, error} = await supabaseClient.auth.signInWithPassword({
+     email,
+     password
+   });
+
+   if(error){
+     msg.textContent = error.message;
+     return;
+   }
+
+   msg.textContent = "Bem-vindo! Login realizado com sucesso.";
+
+ }catch(error){
+   msg.textContent = "Erro no login: " + error.message;
+ }
 }
+
+// ===================================
+// SAIR DA CONTA
+// ===================================
 
 async function logoutPlayer(){
-  const {error} = await supabaseClient.auth.signOut();
-  document.getElementById("authMessage").textContent =
-    error ? error.message : "Você saiu da conta.";
+
+ const msg = document.getElementById("authMessage");
+
+ if(!supabaseClient){
+   msg.textContent = "Supabase não carregado.";
+   return;
+ }
+
+ const {error} = await supabaseClient.auth.signOut();
+
+ msg.textContent = error
+   ? error.message
+   : "Você saiu da sua conta.";
 }
+
+// ===================================
+// RANKING
+// ===================================
 
 async function loadLeaderboard(){
-  const area = document.getElementById("leaderboard");
-  area.innerHTML = '<p style="color:#888">Carregando...</p>';
 
-  const {data,error} = await supabaseClient
-    .from("leaderboard")
-    .select("*")
-    .order("best_score",{ascending:false})
-    .limit(10);
+ const area = document.getElementById("leaderboard");
 
-  if(error){
-    area.textContent = "Erro ao carregar ranking: " + error.message;
-    return;
-  }
+ if(!supabaseClient){
+   area.textContent = "Erro ao conectar ao Supabase.";
+   return;
+ }
 
-  if(!data.length){
-    area.innerHTML = '<p style="color:#888">Ainda não existem pontuações registradas.</p>';
-    return;
-  }
+ area.textContent = "Carregando ranking...";
 
-  area.innerHTML = "";
+ try{
 
-  data.forEach((player,index)=>{
-    const item = document.createElement("div");
-    item.style.cssText =
-      "padding:13px;border-bottom:1px solid #442020;display:flex;justify-content:space-between;gap:8px";
+   const {data, error} = await supabaseClient
+     .from("leaderboard")
+     .select("*")
+     .order("best_score", {ascending:false})
+     .limit(10);
 
-    const name = document.createElement("span");
-    name.textContent = `${index+1}º ${player.username}`;
+   if(error){
+     area.textContent = "Erro no ranking: " + error.message;
+     return;
+   }
 
-    const points = document.createElement("strong");
-    points.style.color = "#ff3030";
-    points.textContent = `${player.best_score} pts`;
+   if(!data || data.length === 0){
+     area.textContent = "Ainda não existem pontuações registradas.";
+     return;
+   }
 
-    item.append(name,points);
-    area.appendChild(item);
-  });
+   area.innerHTML = "";
+
+   data.forEach((player, index)=>{
+
+     const item = document.createElement("div");
+
+     item.style.cssText =
+       "padding:13px;border-bottom:1px solid #442020;display:flex;justify-content:space-between;gap:8px";
+
+     const name = document.createElement("span");
+
+     name.textContent = (index + 1) + "º " + player.username;
+
+     const points = document.createElement("strong");
+
+     points.style.color = "#ff3030";
+     points.textContent = player.best_score + " pts";
+
+     item.append(name, points);
+
+     area.appendChild(item);
+   });
+
+ }catch(error){
+
+   area.textContent = "Falha ao carregar ranking: " + error.message;
+
+ }
 }
 
-loadLeaderboard();
+// ===================================
+// SALVAR PARTIDA
+// ===================================
 
 async function saveMatch(){
-  if(matchSaved) return;
 
-  const {data:{user}} = await supabaseClient.auth.getUser();
+ if(matchSaved) return;
 
-  if(!user){
-    message.textContent = "Entre na sua conta para salvar a partida.";
-    return;
-  }
+ if(!supabaseClient){
+   message.textContent = "Supabase não carregado.";
+   return;
+ }
 
-  matchSaved=true;
+ try{
 
-  const {error} = await supabaseClient
-    .from("match_history")
-    .insert({
-      user_id:user.id,
-      score:score,
-      diamonds:diamonds
-    });
+   const {data, error: authError} = await supabaseClient.auth.getUser();
 
-  if(error){
-    matchSaved=false;
-    message.textContent = "Erro ao salvar: " + error.message;
-    return;
-  }
+   if(authError || !data.user){
+     message.textContent = "Entre na sua conta para salvar a partida.";
+     return;
+   }
 
-  message.textContent += " Partida salva!";
-  loadLeaderboard();
+   matchSaved = true;
+
+   const {error} = await supabaseClient
+     .from("match_history")
+     .insert({
+       user_id: data.user.id,
+       score: score,
+       diamonds: diamonds
+     });
+
+   if(error){
+     matchSaved = false;
+     message.textContent = "Erro ao salvar partida: " + error.message;
+     return;
+   }
+
+   message.textContent += " Partida salva!";
+
+   loadLeaderboard();
+
+ }catch(error){
+
+   matchSaved = false;
+   message.textContent = "Erro ao salvar: " + error.message;
+
+ }
 }
 
+// ===================================
+// INICIALIZAÇÃO
+// ===================================
+
+begin();
+loadLeaderboard();
+
 </script>
+
 </body>
 </html>
+
